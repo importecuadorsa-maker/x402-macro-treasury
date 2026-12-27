@@ -1,0 +1,17 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "io.github.importecuadorsa-maker/x402-macro-treasury",
+  "description": "US Treasury interest rates, fiscal deficit & World Bank macro oracle (Remote MCP + x402).",
+  "repository": {
+    "url": "https://github.com/importecuadorsa-maker/x402-macro-treasury",
+    "source": "github"
+  },
+  "version": "0.1.0",
+  "websiteUrl": "https://x402-macro-treasury.xiaolin-tools.workers.dev",
+  "remotes": [
+    {
+      "type": "streamable-http",
+      "url": "https://x402-macro-treasury.xiaolin-tools.workers.dev/mcp"
+    }
+  ]
+}
