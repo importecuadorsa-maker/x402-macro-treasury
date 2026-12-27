@@ -63,14 +63,18 @@ async function runTests() {
   const fiscal = summarizeFiscalStatement(
     {
       data: [
-        { record_date: "2026-11-30", classification_desc: "November", record_fiscal_year: "2027", record_fiscal_quarter: "1", current_month_gross_rcpt_amt: "310000000000", current_month_gross_outly_amt: "580000000000", current_month_dfct_sur_amt: "-270000000000" },
+        { record_date: "2026-11-30", classification_desc: "October", record_fiscal_year: "2027", record_fiscal_quarter: "1", current_month_gross_rcpt_amt: "400000000000", current_month_gross_outly_amt: "680000000000", current_month_dfct_sur_amt: "280000000000" },
+        { record_date: "2026-11-30", classification_desc: "November", record_fiscal_year: "2027", record_fiscal_quarter: "1", current_month_gross_rcpt_amt: "310000000000", current_month_gross_outly_amt: "580000000000", current_month_dfct_sur_amt: "270000000000" },
       ],
     },
     { data: [{ record_date: "2026-12-23", tot_pub_debt_out_amt: "36250000000000.00" }] },
     6
   );
   assert.equal(fiscal.latest_mts_date, "2026-11-30");
-  assert.equal(fiscal.window_cumulative_surplus_deficit_usd, -270000000000);
+  assert.equal(fiscal.monthly_statements[0].classification_desc, "November");
+  assert.equal(fiscal.monthly_statements[0].surplus_deficit_usd, -270000000000);
+  assert.equal(fiscal.monthly_statements[0].balance_type, "deficit");
+  assert.equal(fiscal.window_cumulative_surplus_deficit_usd, -550000000000);
 
   const wb = summarizeWorldBankMacro(
     ["USA", "JPN"],
