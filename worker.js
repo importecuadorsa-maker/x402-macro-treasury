@@ -20,7 +20,7 @@ export const BASE_USDC = "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913";
 export const BASE_NETWORK = "eip155:8453";
 export const DEFAULT_FACILITATOR = "https://facilitator.payai.network";
 export const FALLBACK_FACILITATOR = "https://facilitator.ultravioletadao.xyz";
-export const VERSION = "0.1.0";
+export const VERSION = "0.1.1";
 const SERVER_DESCRIPTION = "US Treasury interest rates, fiscal deficit & World Bank macro oracle (Remote MCP + x402).";
 
 const FETCH_TIMEOUT_MS = 8_000;
@@ -367,12 +367,18 @@ export function summarizeTreasuryRates(rawJson, filterText = null, limit = 12) {
 
 export function summarizeFiscalStatement(mtsJson, debtJson, limit = 6) {
   const rawRows = Array.isArray(mtsJson?.data) ? mtsJson.data : [];
-  // MTS Table 1 contains monthly classification rows plus FY totals; keep monthly rows with numeric receipts/outlays
-  const parsed = rawRows
+  // Scope to the latest MTS publication date (which contains prior FY months followed by current FY months in order)
+  const latestDate = rawRows.reduce((best, r) => (r?.record_date && (!best || r.record_date > best) ? r.record_date : best), null);
+  const scopedRows = latestDate ? rawRows.filter((r) => r?.record_date === latestDate) : rawRows;
+
+  const parsed = scopedRows
     .map((r) => {
       const receipts = toFiniteNumber(r.current_month_gross_rcpt_amt);
       const outlays = toFiniteNumber(r.current_month_gross_outly_amt);
-      const surplusDeficit = toFiniteNumber(r.current_month_dfct_sur_amt);
+      const rawDfctSur = toFiniteNumber(r.current_month_dfct_sur_amt);
+      // Standard financial sign: receipts - outlays (negative = deficit, positive = surplus).
+      // Official MTS Table 1 reports current_month_dfct_sur_amt with deficit-positive sign, so derive from receipts - outlays when available.
+      const surplusDeficit = receipts !== null && outlays !== null ? receipts - outlays : rawDfctSur !== null ? -rawDfctSur : null;
       return {
         record_date: r.record_date || null,
         classification_desc: r.classification_desc || null,
@@ -381,22 +387,25 @@ export function summarizeFiscalStatement(mtsJson, debtJson, limit = 6) {
         receipts_usd: round2(receipts),
         outlays_usd: round2(outlays),
         surplus_deficit_usd: round2(surplusDeficit),
+        balance_type: surplusDeficit === null ? null : surplusDeficit < 0 ? "deficit" : "surplus",
       };
     })
     .filter((r) => r.receipts_usd !== null || r.outlays_usd !== null || r.surplus_deficit_usd !== null);
 
-  // Deduplicate by record_date + classification_desc, prioritizing monthly entries over summary lines
   const monthlyOnly = parsed.filter((r) => {
     const c = String(r.classification_desc || "").toLowerCase();
     return !c.includes("total") && !c.includes("prior") && !c.includes("year-to-date");
   });
-  const selected = (monthlyOnly.length > 0 ? monthlyOnly : parsed).slice(0, limit);
+  const baseRows = monthlyOnly.length > 0 ? monthlyOnly : parsed;
+  // Most recent published months appear at the END of the MTS report table; return newest first
+  const selected = baseRows.slice(-limit).reverse();
   const cumulativeNet = selected.reduce((acc, r) => acc + (r.surplus_deficit_usd || 0), 0);
   const debtSnap = summarizeDebtSnapshot(debtJson, 2);
 
   return {
-    latest_mts_date: selected[0]?.record_date || null,
+    latest_mts_date: selected[0]?.record_date || latestDate,
     latest_fiscal_year: selected[0]?.fiscal_year || null,
+    sign_convention: "receipts_minus_outlays (negative = federal deficit, positive = surplus)",
     returned_months: selected.length,
     window_cumulative_surplus_deficit_usd: round2(cumulativeNet),
     monthly_statements: selected,
